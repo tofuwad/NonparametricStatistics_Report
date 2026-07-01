@@ -1,0 +1,87 @@
+\download\Python\python.exe d:/download/Onedrive/BNU/2025-2026_2nd/NonparametricStatistics/Assignment/Final/Code/run.py
+======================================================================
+老忠实泉非参数分析优化版 (统计推断 + 滚动预测 + 置信区间)
+======================================================================
+
+样本量: 272
+描述性统计:
+        Unnamed: 0  eruptions  waiting
+count     272.000    272.000  272.000
+mean      136.500      3.488   70.897
+std        78.664      1.141   13.595
+min         1.000      1.600   43.000
+25%        68.750      2.163   58.000
+50%       136.500      4.000   76.000
+75%       204.250      4.454   82.000
+max       272.000      5.100   96.000
+  [模块1] KDE/ECDF 图表已保存
+  [模块2] 二维 KDE 图表已保存
+
+--- 模块 3: 非参数统计推断 ---
+  [Spearman] 相关系数 = 0.7780, p-value = 1.99e-56
+  结论: 存在极强单调正相关（不依赖正态假设）
+  [Wilcoxon] 短等待 vs 长等待喷发时长差异 p-value = 1.08e-42
+  结论: 两组中位数存在极其显著差异
+  [Runs test] 统计量 = 7.9182, p-value = 0.0000
+  结论: 序列存在显著非随机性（自相关/聚类）
+  [模块4] Q-Q/ACF 图表已保存
+
+--- 模块 5: 聚类分析 ---
+  KMeans 最优 k = 2 (轮廓系数 = 0.7241)
+  GMM 最优分量数 = 2 (BIC = 2322.19)
+  HMM 固定状态数 = 2
+  [模块5] 聚类分析完成
+
+--- 模块 6: 滚动预测 (一步 ahead) 与置信区间 ---
+  初始训练: 180, 测试集: 91
+  LOESS 精细搜索: 最优 frac = 0.52 (CV RMSE=1.0015)
+Model is not converging.  Current: -799.2981092044089 is not greater than -799.2981091723848. Delta is -3.2024104257288855e-08
+Model is not converging.  Current: -813.2949357974132 is not greater than -813.2949187288028. Delta is -1.7068610418391472e-05
+Model is not converging.  Current: -832.242559876715 is not greater than -832.2425457810685. Delta is -1.409564640653116e-05
+Model is not converging.  Current: -843.110622555607 is not greater than -843.1106065347878. Delta is -1.6020819202822167e-05
+Model is not converging.  Current: -887.4317824819019 is not greater than -887.4317803861913. Delta is -2.095710556204722e-06
+Model is not converging.  Current: -890.4520447209355 is not greater than -890.4520363453491. Delta is -8.37558638977498e-06
+Model is not converging.  Current: -907.0424697881352 is not greater than -907.0424604784378. Delta is -9.309697475146095e-06
+Model is not converging.  Current: -910.613369564862 is not greater than -910.6133570822433. Delta is -1.248261867203837e-05
+Model is not converging.  Current: -914.219269241068 is not greater than -914.2192545153026. Delta is -1.4725765367984422e-05
+Model is not converging.  Current: -922.5982927282532 is not greater than -922.5982778472627. Delta is -1.4880990534038574e-05
+Model is not converging.  Current: -931.1114635239459 is not greater than -931.1114475165944. Delta is -1.600735151896515e-05
+Model is not converging.  Current: -957.6938271832548 is not greater than -957.6938118167457. Delta is -1.5366509160230635e-05
+
+  模型性能汇总 (RMSE, 分钟):
+--------------------------------------------------
+模型                                   RMSE
+--------------------------------------------------
+分状态回归 (HMM=2)                      0.8589
+LOESS (frac=0.52)                  0.8459
+高斯过程 (Matern)                      0.8628
+广义加性模型 (GAM)                       0.8697
+集成 (LOESS+GAM+GP)                  0.8563
+--------------------------------------------------
+
+  LOESS 模型残差诊断:
+    Durbin-Watson: 1.7569
+    Ljung-Box lag5: stat=2.4164, p=0.7890
+    Ljung-Box lag10: stat=11.2689, p=0.3370
+    Shapiro-Wilk 正态性 p-value: 0.1197
+  [模块6] 预测与置信区间图表已保存
+
+============================================================
+最终分析报告
+============================================================
+样本量: 272
+Spearman 相关系数: 0.7780 (p=1.99e-56)
+Wilcoxon 检验 p-value: 1.08e-42
+游程检验 p-value: 2.44e-15
+
+模型性能 (RMSE):
+  分状态            : 0.8589 分钟
+  LOESS          : 0.8459 分钟
+  GP             : 0.8628 分钟
+  集成             : 0.8563 分钟
+  GAM            : 0.8697 分钟
+
+最佳模型: LOESS (RMSE = 0.8459)
+============================================================
+
+所有输出文件已保存至: Output_Optimized

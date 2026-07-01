@@ -1,0 +1,269 @@
+---
+title: "Untitled"
+output: html_document
+date: "2026-06-25"
+---
+
+```{r setup, include=TRUE}
+knitr::opts_chunk$set(echo = TRUE)
+# =============================================================================
+# 老忠实泉 (Old Faithful) 非参数统计：探索、检验、建模与预报
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 0. 环境准备与依赖安装
+# -----------------------------------------------------------------------------
+options(warn = -1)
+required_packages <- c("ggplot2", "MASS", "randtests", "Metrics", "lmtest")
+for (pkg in required_packages) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    install.packages(pkg)
+  }
+}
+
+library(ggplot2)
+library(MASS)
+library(randtests)
+library(Metrics)
+library(lmtest)
+
+# 创建输出目录
+output_dir <- "Output_NonParametric_Advanced"
+if (!dir.exists(output_dir)) dir.create(output_dir)
+
+# 载入内置数据集
+data(faithful)
+df <- faithful
+
+cat("======================================================================\n")
+cat(" 老忠实泉 (Old Faithful) 高级非参数统计分析流水线\n")
+cat(sprintf(" 样本量: %d | 变量: eruptions (喷发时长), waiting (等待时间)\n", nrow(df)))
+cat("======================================================================\n")
+
+# -----------------------------------------------------------------------------
+# 模块 1: 单变量非参数密度估计 (KDE) 与经验分布 (ECDF)
+# -----------------------------------------------------------------------------
+run_module_1_kde_ecdf <- function(df) {
+  cat("\n--- 模块 1: 单变量密度估计 (KDE) ---\n")
+  cat(" [发现] 喷发时长与等待时间均呈现显著的「双峰 (Bimodal)」特征。\n")
+  
+  # 绘制喷发时长 KDE
+  p1 <- ggplot(df, aes(x = eruptions)) +
+    geom_density(fill = "#3498db", alpha = 0.5, bw = "SJ") + # 使用 SJ 算法自动选择最佳带宽
+    geom_rug(color = "#2980b9", alpha = 0.7) +
+    labs(title = "喷发时长核密度估计 (KDE)", x = "喷发时长 (分钟)", y = "密度") +
+    theme_minimal()
+  ggsave(file.path(output_dir, "module1_KDE_eruptions.png"), plot = p1, width = 6, height = 4, dpi = 300)
+  
+  # 绘制等待时间 ECDF (经验累积分布函数)
+  p2 <- ggplot(df, aes(x = waiting)) +
+    stat_ecdf(geom = "step", color = "#e74c3c", size = 1) +
+    labs(title = "等待时间经验累积分布 (ECDF)", x = "等待时间 (分钟)", y = "累积概率 Fn(x)") +
+    theme_minimal()
+  ggsave(file.path(output_dir, "module1_ECDF_waiting.png"), plot = p2, width = 6, height = 4, dpi = 300)
+}
+
+# -----------------------------------------------------------------------------
+# 模块 2: 二维空间相关性与聚类探索 (2D KDE)
+# -----------------------------------------------------------------------------
+run_module_2_2d_kde <- function(df) {
+  cat("\n--- 模块 2: 二维核密度估计 (2D KDE) ---\n")
+  cat(" [发现] 数据在二维空间聚集为两个高密度簇：短-短模式 与 长-长模式。\n")
+  
+  p_2d <- ggplot(df, aes(x = waiting, y = eruptions)) +
+    geom_density_2d_filled(alpha = 0.8) +
+    geom_point(color = "white", alpha = 0.6, size = 1) +
+    labs(title = "二维核密度估计 (聚类特征)", x = "等待时间 (分钟)", y = "喷发时长 (分钟)") +
+    theme_minimal() +
+    theme(legend.position = "none")
+  ggsave(file.path(output_dir, "module2_2D_KDE.png"), plot = p_2d, width = 6, height = 5, dpi = 300)
+}
+
+# -----------------------------------------------------------------------------
+# 模块 3: 非参数统计推断 (秩检验与秩相关)
+# -----------------------------------------------------------------------------
+run_module_3_rank_tests <- function(df) {
+  cat("\n--- 模块 3: 秩检验与相关性分析 ---\n")
+  
+  # Spearman 秩相关系数
+  cor_res <- cor.test(df$waiting, df$eruptions, method = "spearman")
+  cat(sprintf(" [Spearman 相关] 秩相关系数: %.4f (p-value: %e)\n", cor_res$estimate, cor_res$p.value))
+  cat("             结论: 存在极强的单调正相关性，且不依赖于正态假设。\n")
+  
+  # Wilcoxon 秩和检验 (按等待时间 70 分钟切分为两组)
+  short_wait <- df$eruptions[df$waiting < 70]
+  long_wait  <- df$eruptions[df$waiting >= 70]
+  wilcox_res <- wilcox.test(short_wait, long_wait, exact = FALSE)
+  cat(sprintf(" [Wilcoxon 检验] 短等待组 vs 长等待组 喷发时长差异 (p-value: %e)\n", wilcox_res$p.value))
+  cat("             结论: 两组喷发时长的中位数存在极其显著的差异。\n")
+}
+
+# -----------------------------------------------------------------------------
+# 模块 4: 时间序列非参数检验 (游程检验 Runs Test) -> 提前到建模前
+# -----------------------------------------------------------------------------
+run_module_4_time_series_runs <- function(df) {
+  cat("\n--- 模块 4: 游程检验 (Runs Test) ---\n")
+  # 检验观测序列是否具有随机性 (独立性)
+  # 使用中位数作为二值化的阈值
+  runs_res <- runs.test(df$eruptions, threshold = median(df$eruptions))
+  cat(sprintf(" [游程检验] 统计量: %.4f (p-value: %e)\n", runs_res$statistic, runs_res$p.value))
+  if(runs_res$p.value < 0.05) {
+    cat("             结论: 序列具有显著的非随机性(存在自相关/聚类现象)。\n")
+  } else {
+    cat("             结论: 未拒绝随机性假设。\n")
+  }
+}
+
+# -----------------------------------------------------------------------------
+# 模块 5: 基础非参数回归 (Nadaraya-Watson / LOESS 初探) -> 放在检验之后
+# -----------------------------------------------------------------------------
+run_module_5_nonparametric_regression <- function(df) {
+  cat("\n--- 模块 5: 基础非参数回归 ---\n")
+  cat(" [过程] 绘制基础 LOESS 平滑曲线，观察双峰之间的非线性过渡区域。\n")
+  
+  p_smooth <- ggplot(df, aes(x = waiting, y = eruptions)) +
+    geom_point(color = "gray50", alpha = 0.6) +
+    geom_smooth(method = "loess", span = 0.75, color = "#8e44ad", fill = "#9b59b6", alpha = 0.2) +
+    labs(title = "基础非参数回归 (LOESS, span=0.75)", x = "等待时间 (分钟)", y = "喷发时长 (分钟)") +
+    theme_minimal()
+  ggsave(file.path(output_dir, "module5_Basic_LOESS.png"), plot = p_smooth, width = 6, height = 4, dpi = 300)
+}
+
+# -----------------------------------------------------------------------------
+# 模块 6 (辅助函数): 10折交叉验证选择 LOESS 最优 span
+# -----------------------------------------------------------------------------
+tune_loess_span <- function(train_data, spans = seq(0.2, 0.9, by = 0.05)) {
+  set.seed(123)
+  n <- nrow(train_data)
+  folds <- sample(rep(1:10, length.out = n))
+  best_span <- 0.5
+  min_cv_rmse <- Inf
+  
+  for (s in spans) {
+    cv_rmses <- c()
+    for (i in 1:10) {
+      val_idx <- which(folds == i)
+      cv_train <- train_data[-val_idx, ]
+      cv_val   <- train_data[val_idx, ]
+      fit <- try(loess(eruptions ~ waiting, data = cv_train, span = s, 
+                       control = loess.control(surface = "direct")), silent = TRUE)
+      if (!inherits(fit, "try-error")) {
+        preds <- predict(fit, newdata = cv_val)
+        valid <- !is.na(preds)
+        if (sum(valid) > 0) {
+          cv_rmses <- c(cv_rmses, rmse(cv_val$eruptions[valid], preds[valid]))
+        }
+      }
+    }
+    mean_rmse <- mean(cv_rmses, na.rm = TRUE)
+    if (!is.na(mean_rmse) && mean_rmse < min_cv_rmse) {
+      min_cv_rmse <- mean_rmse
+      best_span <- s
+    }
+  }
+  return(list(best_span = best_span, min_rmse = min_cv_rmse))
+}
+
+# -----------------------------------------------------------------------------
+# 模块 6: 卓越建模、自适应预报与多模型评价 (含 CV / 置信区间 / LM 基准)
+# -----------------------------------------------------------------------------
+run_module_6_advanced_modeling <- function(df) {
+  cat("\n--- 模块 6: 进阶非参数建模、对比与预报 ---\n")
+  
+  n <- nrow(df)
+  set.seed(42)
+  train_idx <- 1:round(0.8 * n) 
+  train_data <- df[train_idx, ]
+  test_data <- df[(round(0.8 * n) + 1):n, ]
+  
+  tuning_res <- tune_loess_span(train_data)
+  best_s <- tuning_res$best_span
+  cat(sprintf(" [CV 结果] 10折交叉验证最优 span: %.2f (CV-RMSE: %.4f)\n", best_s, tuning_res$min_rmse))
+  
+  model_loess <- loess(eruptions ~ waiting, data = train_data, span = best_s, 
+                       control = loess.control(surface = "direct"))
+  model_lm    <- lm(eruptions ~ waiting, data = train_data)
+  
+  dw_test <- dwtest(model_lm)
+  cat(sprintf(" [独立性检验] LM 残差 Durbin-Watson: %.4f (p-value: %e)\n", dw_test$statistic, dw_test$p.value))
+  
+  preds_loess <- predict(model_loess, newdata = test_data)
+  preds_lm    <- predict(model_lm, newdata = test_data)
+  
+  valid_idx <- !is.na(preds_loess)
+  rmse_loess <- rmse(test_data$eruptions[valid_idx], preds_loess[valid_idx])
+  rmse_lm    <- rmse(test_data$eruptions[valid_idx], preds_lm[valid_idx])
+  
+  cat(sprintf(" [模型对比] 基准线性模型 (LM) RMSE: %.4f\n", rmse_lm))
+  cat(sprintf(" [模型对比] 非参数模型 (LOESS) RMSE: %.4f (性能提升: %.2f%%)\n", 
+              rmse_loess, ((rmse_lm - rmse_loess) / rmse_lm) * 100))
+  
+  scenarios <- data.frame(waiting = c(50, 60, 70, 80, 90))
+  cat("\n--- 多场景预报 (95% 置信区间) ---\n")
+  pred_scenarios <- predict(model_loess, newdata = scenarios, se = TRUE)
+  for (i in 1:nrow(scenarios)) {
+    p_val <- pred_scenarios$fit[i]
+    se_val <- pred_scenarios$se.fit[i]
+    cat(sprintf(" 等待 %d 分钟 -> 预测喷发: %.2f 分钟 (95%% CI: [%.2f, %.2f])\n", 
+                scenarios$waiting[i], p_val, p_val - 1.96*se_val, p_val + 1.96*se_val))
+  }
+  
+  wait_grid <- data.frame(waiting = seq(min(df$waiting), max(df$waiting), length.out = 200))
+  grid_preds <- predict(model_loess, newdata = wait_grid, se = TRUE)
+  wait_grid$fit <- grid_preds$fit
+  wait_grid$upper <- grid_preds$fit + 1.96 * grid_preds$se.fit
+  wait_grid$lower <- grid_preds$fit - 1.96 * grid_preds$se.fit
+  
+  p_final <- ggplot() +
+    geom_point(data = train_data, aes(x = waiting, y = eruptions), color = "gray80", alpha = 0.6) +
+    geom_point(data = test_data, aes(x = waiting, y = eruptions, color = "Actual (Test)"), size = 2) +
+    geom_line(data = wait_grid, aes(x = waiting, y = fit, linetype = "LOESS Fit"), color = "#2c3e50", size = 1) +
+    geom_ribbon(data = wait_grid, aes(x = waiting, ymin = lower, ymax = upper), fill = "#3498db", alpha = 0.15) +
+    geom_smooth(data = train_data, aes(x = waiting, y = eruptions, linetype = "Linear Baseline"), 
+                method = "lm", color = "#e74c3c", se = FALSE, size = 0.8) +
+    scale_color_manual(name = "数据类型", values = c("Actual (Test)" = "#2ecc71")) +
+    scale_linetype_manual(name = "模型", values = c("LOESS Fit" = "solid", "Linear Baseline" = "dashed")) +
+    labs(title = "模型对比与预测带", subtitle = sprintf("LOESS (span = %.2f) vs Linear Model", best_s),
+         x = "等待时间 (分钟)", y = "喷发时长 (分钟)") +
+    theme_minimal() + theme(legend.position = "bottom")
+  
+  ggsave(file.path(output_dir, "module6_Advanced_Prediction.png"), plot = p_final, width = 8, height = 6, dpi = 300)
+}
+
+# -----------------------------------------------------------------------------
+# 执行主控函数
+# -----------------------------------------------------------------------------
+run_all <- function() {
+  run_module_1_kde_ecdf(df)
+  run_module_2_2d_kde(df)
+  run_module_3_rank_tests(df)
+  run_module_4_time_series_runs(df)           # 更新：先执行游程检验
+  run_module_5_nonparametric_regression(df)   # 更新：后执行基础 LOESS 回归
+  run_module_6_advanced_modeling(df)
+  cat(sprintf("\n\n全部 6 个模块运行完毕！所有高清图表已保存至 [%s] 文件夹中。\n", output_dir))
+}
+
+# 启动分析
+run_all()
+
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r cars}
+summary(cars)
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
