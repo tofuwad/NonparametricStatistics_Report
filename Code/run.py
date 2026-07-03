@@ -5,6 +5,7 @@
 - 保留 Python 滚动预测框架 (LOESS, GP, GAM, 集成)
 - 新增 Bootstrap 置信区间与模型诊断
 - 模块化设计，输出结构化报告
+- 【视觉增强】所有图表样式优化，更清晰美观
 """
 
 import os
@@ -44,11 +45,21 @@ try:
 except ImportError:
     print("[提示] hmmlearn 未安装，分状态回归将使用全局模型")
 
-# ---------------------------- 全局设置 ----------------------------
+# ---------------------------- 全局设置（视觉优化）----------------------------
 warnings.filterwarnings('ignore')
-sns.set_style("whitegrid")
+# 使用 seaborn 风格，并自定义字体和网格
+sns.set_theme(style="whitegrid", palette="muted", font_scale=1.2)
 plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'Arial Unicode MS']
 plt.rcParams['axes.unicode_minus'] = False
+plt.rcParams['figure.dpi'] = 120                # 屏幕显示清晰
+plt.rcParams['savefig.dpi'] = 300              # 保存高分辨率
+plt.rcParams['axes.titlesize'] = 14
+plt.rcParams['axes.labelsize'] = 12
+plt.rcParams['legend.fontsize'] = 10
+plt.rcParams['xtick.labelsize'] = 10
+plt.rcParams['ytick.labelsize'] = 10
+plt.rcParams['lines.linewidth'] = 2.0
+plt.rcParams['lines.markersize'] = 6
 
 SEED = 42
 np.random.seed(SEED)
@@ -61,7 +72,7 @@ print("老忠实泉非参数分析优化版 (统计推断 + 滚动预测 + 置�
 print("=" * 70)
 
 # ========================== 数据加载 ==========================
-df = pd.read_csv('Data/faithful.csv')   # 假设数据位于 Data/ 下
+df = pd.read_csv('../Data/faithful.csv')   # 假设数据位于 Data/ 下
 # 若没有 Data 目录，可尝试从 statsmodels 或直接加载内置数据集
 # 这里假定文件存在，若需自动获取可取消注释：
 # import statsmodels.api as sm
@@ -73,34 +84,39 @@ print("描述性统计:\n", df.describe().round(3))
 def module1_kde_ecdf(df, out_dir):
     """绘制核密度估计和经验累积分布，突出双峰特征"""
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-    colors = ['steelblue', 'coral']
+    colors = ['#1f77b4', '#d62728']   # 蓝、红
     for idx, col in enumerate(['eruptions', 'waiting']):
         ax_kde = axes[0, idx]
-        sns.kdeplot(data=df, x=col, fill=True, bw_method='scott', ax=ax_kde, color=colors[idx])
-        ax_kde.set_title(f'{col} 核密度估计 (KDE)')
-        ax_kde.grid(True)
+        sns.kdeplot(data=df, x=col, fill=True, bw_method='scott', ax=ax_kde,
+                    color=colors[idx], alpha=0.7, linewidth=2.5)
+        ax_kde.set_title(f'{col} 核密度估计 (KDE)', fontsize=14, fontweight='bold')
+        ax_kde.grid(True, linestyle='--', alpha=0.6)
 
         ax_ecdf = axes[1, idx]
-        sns.ecdfplot(data=df, x=col, ax=ax_ecdf, color=colors[idx], linewidth=2)
-        ax_ecdf.set_title(f'{col} 经验累积分布 (ECDF)')
-        ax_ecdf.grid(True)
+        sns.ecdfplot(data=df, x=col, ax=ax_ecdf, color=colors[idx],
+                     linewidth=3, alpha=0.8)
+        ax_ecdf.set_title(f'{col} 经验累积分布 (ECDF)', fontsize=14, fontweight='bold')
+        ax_ecdf.grid(True, linestyle='--', alpha=0.6)
 
     plt.tight_layout()
-    plt.savefig(os.path.join(out_dir, '01_kde_ecdf.png'), dpi=150)
+    plt.savefig(os.path.join(out_dir, '01_kde_ecdf.png'), dpi=300, bbox_inches='tight')
     plt.close()
     print("  [模块1] KDE/ECDF 图表已保存")
 
 # ========================== 模块 2: 二维 KDE ==========================
 def module2_2dkde(df, out_dir):
     """二维核密度估计显示双簇结构"""
-    fig, ax = plt.subplots(figsize=(8, 6))
-    sns.kdeplot(data=df, x='waiting', y='eruptions', fill=True, cmap='viridis', thresh=0.05, ax=ax)
-    ax.scatter(df['waiting'], df['eruptions'], alpha=0.3, s=10, color='white')
-    ax.set_title('二维 KDE 密度图（双簇特征）')
-    ax.set_xlabel('等待时间 (分钟)')
-    ax.set_ylabel('喷发时长 (分钟)')
+    fig, ax = plt.subplots(figsize=(9, 7))
+    # 增加等高线层次，使用更鲜艳的颜色
+    sns.kdeplot(data=df, x='waiting', y='eruptions', fill=True, cmap='viridis',
+                thresh=0.05, ax=ax, alpha=0.8, levels=15)
+    ax.scatter(df['waiting'], df['eruptions'], alpha=0.25, s=15, color='white', edgecolor='k', linewidth=0.3)
+    ax.set_title('二维 KDE 密度图（双簇特征）', fontsize=15, fontweight='bold')
+    ax.set_xlabel('等待时间 (分钟)', fontsize=13)
+    ax.set_ylabel('喷发时长 (分钟)', fontsize=13)
+    ax.grid(True, linestyle=':', alpha=0.5)
     plt.tight_layout()
-    plt.savefig(os.path.join(out_dir, '02_2d_kde.png'), dpi=150)
+    plt.savefig(os.path.join(out_dir, '02_2d_kde.png'), dpi=300, bbox_inches='tight')
     plt.close()
     print("  [模块2] 二维 KDE 图表已保存")
 
@@ -151,30 +167,37 @@ def module3_statistical_tests(df):
 # ========================== 模块 4: 基础 EDA (Q-Q, ACF) ==========================
 def module4_eda_plots(df, out_dir):
     """绘制 Q-Q 图和自相关图"""
-    fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+    fig, axes = plt.subplots(1, 2, figsize=(15, 6))
     for ax, col, title in zip(axes, ['eruptions', 'waiting'], ['喷发时长', '等待时间']):
         stats.probplot(df[col], dist="norm", plot=ax)
-        ax.set_title(f'Q-Q 图: {title}')
-        ax.grid(True)
+        ax.get_lines()[0].set_marker('o')
+        ax.get_lines()[0].set_markersize(5)
+        ax.get_lines()[0].set_alpha(0.7)
+        ax.get_lines()[1].set_color('red')
+        ax.get_lines()[1].set_linewidth(2.5)
+        ax.set_title(f'Q-Q 图: {title}', fontsize=14, fontweight='bold')
+        ax.grid(True, linestyle='--', alpha=0.5)
+        ax.set_xlabel('理论分位数', fontsize=12)
+        ax.set_ylabel('样本分位数', fontsize=12)
     plt.tight_layout()
-    plt.savefig(os.path.join(out_dir, '03_qqplot.png'), dpi=150)
+    plt.savefig(os.path.join(out_dir, '03_qqplot.png'), dpi=300, bbox_inches='tight')
     plt.close()
 
-    fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+    fig, axes = plt.subplots(1, 2, figsize=(15, 6))
     maxlags = 20
     for ax, col, title in zip(axes, ['eruptions', 'waiting'], ['喷发时长 ACF', '等待时间 ACF']):
         acf_vals, conf_int = acf(df[col].values, nlags=maxlags, alpha=0.05, fft=True)
         lags = np.arange(len(acf_vals))
-        ax.bar(lags, acf_vals, color='steelblue', alpha=0.8)
-        ax.fill_between(lags, conf_int[:, 0], conf_int[:, 1], color='red', alpha=0.2, label='95% CI')
-        ax.axhline(y=0, color='black', lw=0.5)
-        ax.set_xlabel('滞后')
-        ax.set_ylabel('自相关系数')
-        ax.set_title(title)
-        ax.legend()
-        ax.grid(True)
+        ax.bar(lags, acf_vals, color='#2ca02c', alpha=0.7, edgecolor='k', linewidth=0.5)
+        ax.fill_between(lags, conf_int[:, 0], conf_int[:, 1], color='#d62728', alpha=0.25, label='95% CI')
+        ax.axhline(y=0, color='black', lw=1)
+        ax.set_xlabel('滞后', fontsize=12)
+        ax.set_ylabel('自相关系数', fontsize=12)
+        ax.set_title(title, fontsize=14, fontweight='bold')
+        ax.legend(loc='upper right', frameon=True)
+        ax.grid(True, linestyle=':', alpha=0.6)
     plt.tight_layout()
-    plt.savefig(os.path.join(out_dir, '04_acf.png'), dpi=150)
+    plt.savefig(os.path.join(out_dir, '04_acf.png'), dpi=300, bbox_inches='tight')
     plt.close()
     print("  [模块4] Q-Q/ACF 图表已保存")
 
@@ -192,23 +215,24 @@ def module5_clustering(df, out_dir):
     optimal_k = k_range[np.argmax(sil_scores)]
     print(f"  KMeans 最优 k = {optimal_k} (轮廓系数 = {max(sil_scores):.4f})")
 
-    fig, axes = plt.subplots(1, 2, figsize=(14, 6))
-    axes[0].plot(k_range, inertias, 'bo-')
-    axes[0].axvline(x=optimal_k, color='red', linestyle='--', label=f'最优 k={optimal_k}')
-    axes[0].set_xlabel('聚类数 k')
-    axes[0].set_ylabel('簇内离差平方和')
-    axes[0].set_title('肘部图')
-    axes[0].legend()
-    axes[0].grid(True)
-    axes[1].plot(k_range, sil_scores, 'go-')
-    axes[1].axvline(x=optimal_k, color='red', linestyle='--', label=f'最优 k={optimal_k}')
-    axes[1].set_xlabel('聚类数 k')
-    axes[1].set_ylabel('平均轮廓系数')
-    axes[1].set_title('轮廓系数法')
-    axes[1].legend()
-    axes[1].grid(True)
+    fig, axes = plt.subplots(1, 2, figsize=(15, 6))
+    axes[0].plot(k_range, inertias, 'bo-', linewidth=2.5, markersize=8)
+    axes[0].axvline(x=optimal_k, color='red', linestyle='--', linewidth=2, label=f'最优 k={optimal_k}')
+    axes[0].set_xlabel('聚类数 k', fontsize=12)
+    axes[0].set_ylabel('簇内离差平方和', fontsize=12)
+    axes[0].set_title('肘部图', fontsize=14, fontweight='bold')
+    axes[0].legend(frameon=True)
+    axes[0].grid(True, linestyle='--', alpha=0.5)
+
+    axes[1].plot(k_range, sil_scores, 'go-', linewidth=2.5, markersize=8)
+    axes[1].axvline(x=optimal_k, color='red', linestyle='--', linewidth=2, label=f'最优 k={optimal_k}')
+    axes[1].set_xlabel('聚类数 k', fontsize=12)
+    axes[1].set_ylabel('平均轮廓系数', fontsize=12)
+    axes[1].set_title('轮廓系数法', fontsize=14, fontweight='bold')
+    axes[1].legend(frameon=True)
+    axes[1].grid(True, linestyle='--', alpha=0.5)
     plt.tight_layout()
-    plt.savefig(os.path.join(out_dir, '05_kmeans_selection.png'), dpi=150)
+    plt.savefig(os.path.join(out_dir, '05_kmeans_selection.png'), dpi=300, bbox_inches='tight')
     plt.close()
 
     # 最终 KMeans 聚类图
@@ -216,29 +240,29 @@ def module5_clustering(df, out_dir):
     df['cluster'] = kmeans_final.fit_predict(df[['eruptions', 'waiting']])
     centers = kmeans_final.cluster_centers_
     fig, axes = plt.subplots(1, 2, figsize=(16, 7))
-    palette = sns.color_palette("husl", optimal_k)
+    palette = sns.color_palette("tab10", optimal_k)  # 使用更鲜明的调色板
     for i, cid in enumerate(sorted(df['cluster'].unique())):
         cdata = df[df['cluster'] == cid]
         axes[0].scatter(cdata['waiting'], cdata['eruptions'], c=[palette[i]],
-                        label=f'簇 {cid+1} (n={len(cdata)})', alpha=0.7, s=80, edgecolors='black')
-    axes[0].scatter(centers[:, 1], centers[:, 0], c='black', marker='X', s=200, label='中心')
-    axes[0].set_xlabel('等待时间')
-    axes[0].set_ylabel('喷发时长')
-    axes[0].set_title(f'K-Means 聚类 (k={optimal_k})')
-    axes[0].legend()
-    axes[0].grid(True)
+                        label=f'簇 {cid+1} (n={len(cdata)})', alpha=0.75, s=80, edgecolors='k', linewidth=0.5)
+    axes[0].scatter(centers[:, 1], centers[:, 0], c='black', marker='X', s=250, label='中心')
+    axes[0].set_xlabel('等待时间 (分钟)', fontsize=13)
+    axes[0].set_ylabel('喷发时长 (分钟)', fontsize=13)
+    axes[0].set_title(f'K-Means 聚类 (k={optimal_k})', fontsize=15, fontweight='bold')
+    axes[0].legend(loc='best', frameon=True)
+    axes[0].grid(True, linestyle=':', alpha=0.6)
 
     for i, cid in enumerate(sorted(df['cluster'].unique())):
         cdata = df[df['cluster'] == cid]
         axes[1].hist(cdata['waiting'], bins=20, alpha=0.5, color=palette[i], density=True,
-                     label=f'簇 {cid+1}: μ={cdata["waiting"].mean():.1f}')
-    axes[1].set_xlabel('等待时间')
-    axes[1].set_ylabel('密度')
-    axes[1].set_title('各簇等待时间分布')
-    axes[1].legend()
-    axes[1].grid(True)
+                     label=f'簇 {cid+1}: μ={cdata["waiting"].mean():.1f}', edgecolor='k', linewidth=0.5)
+    axes[1].set_xlabel('等待时间 (分钟)', fontsize=13)
+    axes[1].set_ylabel('密度', fontsize=13)
+    axes[1].set_title('各簇等待时间分布', fontsize=15, fontweight='bold')
+    axes[1].legend(loc='best', frameon=True)
+    axes[1].grid(True, linestyle=':', alpha=0.6)
     plt.tight_layout()
-    plt.savefig(os.path.join(out_dir, '06_clustering_result.png'), dpi=150)
+    plt.savefig(os.path.join(out_dir, '06_clustering_result.png'), dpi=300, bbox_inches='tight')
     plt.close()
 
     # GMM BIC
@@ -250,16 +274,16 @@ def module5_clustering(df, out_dir):
         bics_gmm.append(gmm.bic(df[['eruptions', 'waiting']]))
     best_n_gmm = n_comp_range[np.argmin(bics_gmm)]
     print(f"  GMM 最优分量数 = {best_n_gmm} (BIC = {min(bics_gmm):.2f})")
-    fig, ax = plt.subplots(figsize=(8, 6))
-    ax.plot(n_comp_range, bics_gmm, 'ro-')
-    ax.axvline(x=best_n_gmm, color='blue', linestyle='--', label=f'最优={best_n_gmm}')
-    ax.set_xlabel('分量数')
-    ax.set_ylabel('BIC')
-    ax.set_title('GMM 模型选择')
-    ax.legend()
-    ax.grid(True)
+    fig, ax = plt.subplots(figsize=(9, 6))
+    ax.plot(n_comp_range, bics_gmm, 'ro-', linewidth=2.5, markersize=8)
+    ax.axvline(x=best_n_gmm, color='blue', linestyle='--', linewidth=2, label=f'最优={best_n_gmm}')
+    ax.set_xlabel('分量数', fontsize=12)
+    ax.set_ylabel('BIC', fontsize=12)
+    ax.set_title('GMM 模型选择', fontsize=14, fontweight='bold')
+    ax.legend(frameon=True)
+    ax.grid(True, linestyle='--', alpha=0.5)
     plt.tight_layout()
-    plt.savefig(os.path.join(out_dir, '07_gmm_bic.png'), dpi=150)
+    plt.savefig(os.path.join(out_dir, '07_gmm_bic.png'), dpi=300, bbox_inches='tight')
     plt.close()
 
     # HMM (固定状态=2)
@@ -272,22 +296,21 @@ def module5_clustering(df, out_dir):
         hmm_demo.fit(X_hmm)
         states_demo = hmm_demo.predict(X_hmm)
         df['hmm_state'] = states_demo
-        fig, ax = plt.subplots(figsize=(10, 5))
-        ax.fill_between(df.index, 0, states_demo, alpha=0.6, step='mid', color='steelblue')
+        fig, ax = plt.subplots(figsize=(12, 5))
+        ax.fill_between(df.index, 0, states_demo, alpha=0.7, step='mid', color='steelblue', edgecolor='k')
         ax.set_ylim(-0.1, BEST_N_HMM - 0.9)
         ax.set_yticks(range(BEST_N_HMM))
         ax.set_yticklabels(['状态1', '状态2'])
-        ax.set_title('HMM 状态序列 (状态数=2)')
-        ax.set_xlabel('观测序号')
-        ax.grid(True)
+        ax.set_title('HMM 状态序列 (状态数=2)', fontsize=14, fontweight='bold')
+        ax.set_xlabel('观测序号', fontsize=12)
+        ax.grid(True, linestyle='--', alpha=0.5)
         plt.tight_layout()
-        plt.savefig(os.path.join(out_dir, '08_hmm_states_fixed.png'), dpi=150)
+        plt.savefig(os.path.join(out_dir, '08_hmm_states_fixed.png'), dpi=300, bbox_inches='tight')
         plt.close()
     else:
         print("  [提示] hmmlearn 未安装，跳过 HMM 状态图")
     print("  [模块5] 聚类分析完成")
 
-# ========================== 模块 6: 滚动预测建模（带置信区间） ==========================
 def module6_rolling_forecast(df, out_dir):
     print("\n--- 模块 6: 滚动预测 (一步 ahead) 与置信区间 ---")
     # 构造滞后特征
@@ -340,7 +363,7 @@ def module6_rolling_forecast(df, out_dir):
     for i in range(INIT_TRAIN, n):
         X_tr_wait = X_waiting[:i]
         y_tr = y[:i]
-        x_te = X_waiting[i:i+1].flatten()[0]  # scalar
+        x_te = X_waiting[i:i+1].flatten()[0]
 
         # ---- 1. 分状态回归 (HMM) ----
         if HMM_AVAILABLE:
@@ -372,9 +395,8 @@ def module6_rolling_forecast(df, out_dir):
             pred_loess = np.mean(y_tr)
         preds_loess.append(pred_loess)
 
-        # ---- 3. LOESS Bootstrap 置信区间 (每10个点计算一次以加速) ----
+        # ---- 3. LOESS Bootstrap 置信区间 ----
         if i % 10 == 0 or i == INIT_TRAIN:
-            # 用当前全部历史数据 bootstrap
             n_boot = 100
             boot_preds = []
             x_tr_flat = X_tr_wait.flatten()
@@ -389,11 +411,10 @@ def module6_rolling_forecast(df, out_dir):
                 lower, upper = np.percentile(boot_preds, [2.5, 97.5])
             else:
                 lower, upper = pred_loess, pred_loess
-        # 对于中间点，沿用上一个区间的值 (简化)
         preds_loess_lower.append(lower)
         preds_loess_upper.append(upper)
 
-        # ---- 4. 高斯过程 (点预测 + 标准差) ----
+        # ---- 4. 高斯过程 ----
         gp = GaussianProcessRegressor(kernel=kernel, n_restarts_optimizer=3, random_state=SEED)
         gp.fit(X_tr_wait, y_tr)
         pred_gp, std_gp = gp.predict(np.array([[x_te]]), return_std=True)
@@ -410,7 +431,6 @@ def module6_rolling_forecast(df, out_dir):
                 pred_gam = np.mean(y_tr)
             preds_gam.append(pred_gam)
 
-    # 实际值
     actuals = y[INIT_TRAIN:]
 
     # 计算 RMSE
@@ -424,7 +444,6 @@ def module6_rolling_forecast(df, out_dir):
         preds_ensemble = np.mean([preds_loess, preds_gp], axis=0)
     rmse_ensemble = np.sqrt(mean_squared_error(actuals, preds_ensemble))
 
-    # ---- 输出模型性能 ----
     print("\n  模型性能汇总 (RMSE, 分钟):")
     print("-" * 50)
     print(f"{'模型':<30} {'RMSE':>10}")
@@ -437,7 +456,6 @@ def module6_rolling_forecast(df, out_dir):
     print(f"{'集成 (LOESS+GAM+GP)':<30} {rmse_ensemble:>10.4f}")
     print("-" * 50)
 
-    # ---- LOESS 残差诊断 ----
     residuals = actuals - np.array(preds_loess)
     dw = durbin_watson(residuals)
     lb = acorr_ljungbox(residuals, lags=[5, 10], return_df=True)
@@ -448,7 +466,7 @@ def module6_rolling_forecast(df, out_dir):
     print(f"    Ljung-Box lag10: stat={lb['lb_stat'].iloc[1]:.4f}, p={lb['lb_pvalue'].iloc[1]:.4f}")
     print(f"    Shapiro-Wilk 正态性 p-value: {shapiro_p:.4f}")
 
-    # ---- 保存预测明细 (含置信区间) ----
+    # ---- 保存预测明细 ----
     summary_dict = {
         '实际值': actuals,
         '分状态预测': preds_regime,
@@ -461,26 +479,28 @@ def module6_rolling_forecast(df, out_dir):
     }
     if GAM_AVAILABLE:
         summary_dict['GAM预测'] = preds_gam
-    pd.DataFrame(summary_dict).to_csv(os.path.join(out_dir, 'predictions_detail.csv'), index=False)
+    pd.DataFrame(summary_dict).to_csv(os.path.join(out_dir, 'predictions_detail.csv'), index=False, encoding='utf-8-sig')
 
-    # ---- 可视化：预测对比 + 置信区间 ----
-    fig, axes = plt.subplots(2, 1, figsize=(14, 10))
-    t_vals = np.arange(INIT_TRAIN, n)
+    # ---- 可视化 (横轴改为从 0 开始的测试集序号) ----
+    fig, axes = plt.subplots(2, 1, figsize=(16, 10))
+    t_vals = np.arange(len(actuals))   # <--- 改动点：从 0 开始
 
     ax = axes[0]
-    ax.plot(t_vals, actuals, 'b-', lw=2, alpha=0.8, label='实际值')
-    ax.plot(t_vals, preds_regime, 'g--', lw=1.5, alpha=0.6, label=f'分状态 (RMSE={rmse_regime:.3f})')
-    ax.plot(t_vals, preds_loess, 'c-', lw=2, alpha=0.8, label=f'LOESS (RMSE={rmse_loess:.3f})')
+    ax.plot(t_vals, actuals, 'b-', lw=3, alpha=0.85, label='实际值')
+    ax.plot(t_vals, preds_regime, 'g--', lw=2, alpha=0.7, label=f'分状态 (RMSE={rmse_regime:.3f})')
+    ax.plot(t_vals, preds_loess, 'c-', lw=2.5, alpha=0.8, label=f'LOESS (RMSE={rmse_loess:.3f})')
     ax.fill_between(t_vals, preds_loess_lower, preds_loess_upper, color='cyan', alpha=0.2, label='LOESS 95% CI')
-    ax.plot(t_vals, preds_gp, 'purple', '-.', lw=1.5, alpha=0.6, label=f'GP (RMSE={rmse_gp:.3f})')
+    ax.plot(t_vals, preds_gp, 'purple', '-.', lw=2, alpha=0.7, label=f'GP (RMSE={rmse_gp:.3f})')
     if GAM_AVAILABLE:
-        ax.plot(t_vals, preds_gam, 'brown', '-.', lw=1.5, alpha=0.6, label=f'GAM (RMSE={rmse_gam:.3f})')
-    ax.plot(t_vals, preds_ensemble, 'k-', lw=2.5, alpha=0.9, label=f'集成 (RMSE={rmse_ensemble:.3f})')
-    ax.set_xlabel('观测序号')
-    ax.set_ylabel('下次喷发时长 (分钟)')
-    ax.set_title('模型预测对比 (含 LOESS 置信区间)')
-    ax.legend(loc='upper right')
-    ax.grid(True)
+        ax.plot(t_vals, preds_gam, 'brown', '-.', lw=2, alpha=0.7, label=f'GAM (RMSE={rmse_gam:.3f})')
+    ax.plot(t_vals, preds_ensemble, 'k-', lw=3.5, alpha=0.9, label=f'集成 (RMSE={rmse_ensemble:.3f})')
+    ax.set_xlabel('测试集序号 (预测步数)', fontsize=13)   # <--- 改动点：轴标签
+    ax.set_ylabel('下次喷发时长 (分钟)', fontsize=13)
+    ax.set_title('模型预测对比 (含 LOESS 置信区间)', fontsize=16, fontweight='bold')
+    handles, labels = ax.get_legend_handles_labels()
+    unique = dict(zip(labels, handles))          # 利用字典键唯一性去重
+    ax.legend(unique.values(), unique.keys(), loc='upper right', frameon=True, fontsize=10)
+    ax.grid(True, linestyle=':', alpha=0.6)
 
     ax = axes[1]
     all_preds = [preds_regime, preds_loess, preds_gp, preds_ensemble]
@@ -491,15 +511,15 @@ def module6_rolling_forecast(df, out_dir):
         all_labels.insert(3, 'GAM')
         colors.insert(3, 'brown')
     for err, col, lab in zip([actuals - np.array(p) for p in all_preds], colors, all_labels):
-        ax.hist(err, bins=12, alpha=0.3, color=col, density=True, label=f'{lab} (σ={err.std():.3f})')
-    ax.axvline(x=0, color='black', linestyle='--', alpha=0.5)
-    ax.set_xlabel('预测误差 (实际 - 预测)')
-    ax.set_ylabel('密度')
-    ax.set_title('预测误差分布')
-    ax.legend()
-    ax.grid(True)
+        sns.histplot(err, bins=12, alpha=0.35, color=col, label=f'{lab} (σ={err.std():.3f})', kde=True, ax=ax)
+    ax.axvline(x=0, color='black', linestyle='--', linewidth=2, alpha=0.7)
+    ax.set_xlabel('预测误差 (实际 - 预测)', fontsize=13)
+    ax.set_ylabel('密度', fontsize=13)
+    ax.set_title('预测误差分布', fontsize=16, fontweight='bold')
+    ax.legend(loc='best', frameon=True)
+    ax.grid(True, linestyle=':', alpha=0.6)
     plt.tight_layout()
-    plt.savefig(os.path.join(out_dir, '09_forecast_with_ci.png'), dpi=150)
+    plt.savefig(os.path.join(out_dir, '09_forecast_with_ci.png'), dpi=300, bbox_inches='tight')
     plt.close()
     print("  [模块6] 预测与置信区间图表已保存")
     return {'rmse': {'分状态': rmse_regime, 'LOESS': rmse_loess, 'GP': rmse_gp,
